@@ -1,0 +1,17 @@
+You are working in the MeetInsight_AI_Fixed project folder. This is my real MeetInsight AI project with fixes already applied for live multilingual transcription, microphone capture, diarization, speaker identification, recipient detection and saved transcripts. Read README.md and docs/AUDIT_AND_FIXES.md first. Do not rewrite the project.
+
+Do exactly this, step by step, and report the result of each step:
+
+1. No .env step is needed: run.ps1 auto-creates backend/.env from the example and the app runs fully in local SQLite mode with no keys. Google Calendar, MongoDB and Gemini are optional upgrades only. Never ask me to paste secret values into chat.
+2. Run: powershell -ExecutionPolicy Bypass -File .\run.ps1
+   Keep both terminals running. Backend must come up on http://127.0.0.1:8000 and the website on http://127.0.0.1:5173.
+3. Open http://127.0.0.1:8000/health if that route exists, otherwise check the backend terminal for errors, and report exactly what you see.
+4. Run the tests: backend\venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt, then backend\venv\Scripts\python.exe -m pytest backend\tests -q. Report pass/fail exactly. If a test fails, show me the failure before changing code.
+5. Tell me to load or reload the extension manually: chrome://extensions, Developer mode ON, Load unpacked, select chrome_extension, pin it. You cannot do this step.
+6. Guide me through one real test: join Google Meet with one more person, inform everyone, click the extension on the Meet tab, tick consent, keep Microphone ON, allow mic permission if asked, speak Hindi, English and Hinglish from both sides for two minutes, stop, then open the meeting on the website and check the full saved transcript, speaker labels, recipient, timestamps and language. The popup/side panel shows capture sample rate, tab/mic levels and chunk counters — ask me for those values and a screenshot if anything looks wrong.
+
+Rules:
+- Never change transcription settings casually: true 16 kHz audio, language auto-detect, task transcribe never translate, condition_on_previous_text False, VAD utterance segmentation, timestamps from audio position applied once.
+- Never fake speakers, transcripts or summaries. Unknown stays Unknown until diarization or my manual mapping identifies a speaker.
+- If transcription is still inaccurate, first report the capture sample rate, levels and chunk counters from the extension, then check WHISPER_MODEL_SIZE in backend/.env, before editing code.
+- Explain every error in simple words with the exact fix command.

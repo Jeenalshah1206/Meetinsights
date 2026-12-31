@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>MeetInsight AI — Live Side Panel</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 16px; background: #f8fafc; color: #1e293b; }
+        h2 { color: #2563eb; margin: 0 0 12px 0; font-size: 18px; }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+        .row { display: flex; justify-content: space-between; font-size: 12px; margin: 4px 0; gap: 8px; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: bold; }
+        .active { background: #dcfce7; color: #15803d; }
+        .idle { background: #f1f5f9; color: #475569; }
+        button { width: 100%; padding: 10px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; margin-top: 6px; }
+        #startBtn { background: #2563eb; color: #fff; }
+        #stopBtn { background: #dc2626; color: #fff; }
+        #allowMicBtn { background: #f59e0b; color: #fff; display: none; }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+        #transcriptBox { max-height: 360px; overflow-y: auto; font-size: 12px; line-height: 1.5; }
+        .seg { padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+        .seg-meta { font-size: 11px; color: #64748b; font-weight: bold; }
+        .meterRow { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-top: 6px; color: #475569; }
+        .meterLabel { width: 92px; flex-shrink: 0; }
+        .meterTrack { flex: 1; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+        .meterFill { height: 100%; width: 0%; background: #22c55e; border-radius: 999px; transition: width 0.2s; }
+        #errorBanner { display: none; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 8px; padding: 10px; font-size: 12px; margin-bottom: 12px; line-height: 1.5; }
+        #micStatus { font-size: 11px; color: #475569; margin: 4px 0 6px 0; line-height: 1.5; }
+    </style>
+</head>
+<body>
+    <h2>MeetInsight AI</h2>
+    <div id="errorBanner"></div>
+    <div class="card">
+        <div class="row"><strong>Recording</strong><span id="recBadge" class="badge idle">IDLE</span></div>
+        <div class="row"><span>Duration</span><strong id="timerEl">00:00</strong></div>
+        <div class="row"><span>My Microphone</span><span id="micEl">No Audio</span></div>
+        <div class="meterRow"><span class="meterLabel">Mic level</span><div class="meterTrack"><div class="meterFill" id="micMeter"></div></div><span id="micChunksEl">0 chunks</span></div>
+        <div class="row"><span>Meeting Audio</span><span id="tabEl">No Audio</span></div>
+        <div class="meterRow"><span class="meterLabel">Tab level</span><div class="meterTrack"><div class="meterFill" id="tabMeter"></div></div><span id="tabChunksEl">0 chunks</span></div>
+        <div class="row"><span>Tab WebSocket</span><span id="tabWsEl">Disconnected</span></div>
+        <div class="row"><span>Mic WebSocket</span><span id="micWsEl">Disconnected</span></div>
+        <div class="row"><span>Transcript WebSocket</span><span id="wsEl">Disconnected</span></div>
+        <div class="row"><span>Capture Rates</span><span id="ratesEl">-</span></div>
+        <div class="row"><span>Transcription</span><span id="txEl">Waiting for audio</span></div>
+        <div class="row" style="align-items:center; margin-top:6px;">
+            <span>Output Language</span>
+            <select id="outputLangSelect" style="font-size:12px; padding:2px 6px; border:1px solid #cbd5e1; border-radius:6px;">
+                <option value="original">Original (No Translation)</option>
+                <option value="en">English</option>
+                <option value="hi">Hindi (हिन्दी)</option>
+            </select>
+        </div>
+        <div style="margin-top: 10px;">
+            <label style="display:flex; gap:6px; align-items:flex-start; font-size:11px; color:#475569; margin-bottom:6px;">
+                <input type="checkbox" id="spConsentCheck" style="margin-top:2px;">
+                <span>I confirm all participants have consented to recording</span>
+            </label>
+            <label style="display:flex; gap:6px; align-items:flex-start; font-size:11px; color:#475569; margin-bottom:6px;">
+                <input type="checkbox" id="spMicCheck" checked style="margin-top:2px;">
+                <span>Include my microphone (local voice, separate stream)</span>
+            </label>
+            <div id="micStatus">Microphone: Checking permission...</div>
+            <button id="allowMicBtn">Allow Microphone Access</button>
+            <button id="startBtn">Start Recording</button>
+            <button id="stopBtn" disabled>Stop Recording</button>
+        </div>
+    </div>
+    <div class="card">
+        <strong style="font-size: 13px;">Live Transcript</strong>
+        <div id="transcriptBox" style="margin-top: 8px;">
+            <p style="color: #64748b;">Listening for speech...</p>
+        </div>
+    </div>
+    <script src="mic-permission-client.js"></script>
+    <script src="sidepanel.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>MeetInsight AI — Microphone Permission</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 460px; margin: 60px auto; padding: 24px; background: #f8fafc; color: #1e293b; }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; }
+        h2 { color: #2563eb; margin-top: 0; }
+        button { background: #2563eb; color: #fff; border: none; border-radius: 8px; padding: 12px 18px; font-size: 14px; font-weight: bold; cursor: pointer; }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+        #status { margin-top: 14px; font-size: 13px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Enable Microphone for MeetInsight AI</h2>
+        <p style="font-size: 13px; color: #475569; line-height: 1.5;">
+            Chrome requires microphone permission to be granted in a regular tab before the extension can capture your local voice separately from remote Google Meet audio. Your microphone streams only while recording is active and consent is confirmed.
+        </p>
+        <button id="grantBtn">Allow Microphone Access</button>
+        <div id="status">Checking microphone permission...</div>
+    </div>
+    <script src="mic_permission.js"></script>
+</body>
+</html>

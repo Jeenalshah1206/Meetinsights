@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>MeetInsight AI</title>
+    <style>
+        body { width: 340px; padding: 18px; font-family: Arial, sans-serif; background: #f8fafc; color: #1e293b; }
+        h2 { color: #2563eb; margin-top: 0; }
+        .card { background: white; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; margin-top: 12px; }
+        .status { font-weight: bold; margin: 10px 0; }
+        .success { color: #15803d; }
+        .error { color: #dc2626; }
+        .info { font-size: 13px; line-height: 1.6; color: #475569; }
+        .consent { display: flex; align-items: flex-start; gap: 9px; margin: 16px 0; font-size: 13px; line-height: 1.5; }
+        .consent input { flex-shrink: 0; width: 17px; height: 17px; margin: 0; }
+        button { width: 100%; padding: 12px; border: none; border-radius: 7px; cursor: pointer; font-size: 14px; font-weight: bold; margin-top: 8px; }
+        #startBtn { background: #2563eb; color: white; }
+        #stopBtn { background: #dc2626; color: white; }
+        #allowMicBtn { background: #f59e0b; color: white; display: none; }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+        #message { font-size: 12px; margin-top: 12px; text-align: center; }
+        .meterRow { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-top: 6px; color: #475569; }
+        .meterLabel { width: 86px; flex-shrink: 0; }
+        .meterTrack { flex: 1; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+        .meterFill { height: 100%; width: 0%; background: #22c55e; border-radius: 999px; transition: width 0.2s; }
+        .counters { font-size: 11px; color: #64748b; margin-top: 8px; line-height: 1.6; }
+        #errorBanner { display: none; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 8px; padding: 10px; font-size: 12px; margin-top: 12px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+    <h2>MeetInsight AI</h2>
+    <div class="card">
+        <strong>Meeting Status</strong>
+        <div id="meetingStatus" class="status">Checking meeting...</div>
+        <div id="meetingDetails" class="info"></div>
+    </div>
+    <div class="card">
+        <strong>Audio Information</strong>
+        <div class="info">
+            <p>Audio Source: Google Meet tab + my microphone (separate streams)</p>
+            <p>Format: 16kHz 16-bit Mono PCM</p>
+            <p>Purpose: Live transcription and meeting analysis</p>
+            <p>Audio Retention: Maximum 7 days</p>
+        </div>
+    </div>
+    <div class="consent">
+        <input type="checkbox" id="consentCheck">
+        <label for="consentCheck">I confirm that all meeting participants have been informed and have consented to audio recording.</label>
+    </div>
+    <div class="consent">
+        <input type="checkbox" id="micConsentCheck" checked>
+        <label for="micConsentCheck">Include my microphone (captures my voice separately as local mic audio).</label>
+    </div>
+    <div id="micStatus" class="info" style="margin-bottom: 10px;">Microphone: Checking permission...</div>
+    <button id="allowMicBtn">Allow Microphone Access</button>
+    <button id="startBtn" disabled>Start Recording</button>
+    <button id="stopBtn" disabled>Stop Recording</button>
+    <button id="sidePanelBtn" style="background: #0f172a; color: white;">Open Persistent Side Panel</button>
+    <div id="errorBanner"></div>
+    <div id="liveSummaryCard" class="card" style="display:none;">
+        <div style="display:flex; justify-content:space-between; font-size:12px;">
+            <strong style="color:#15803d;">RECORDING: ACTIVE</strong>
+            <span id="popupTimer">00:00</span>
+        </div>
+        <div id="popupTxStatus" class="info" style="margin-top:6px;">Listening for speech...</div>
+        <div class="meterRow"><span class="meterLabel">Meeting audio</span><div class="meterTrack"><div class="meterFill" id="tabMeter"></div></div><span id="tabMeterState">No Audio</span></div>
+        <div class="meterRow"><span class="meterLabel">My microphone</span><div class="meterTrack"><div class="meterFill" id="micMeter"></div></div><span id="micMeterState">No Audio</span></div>
+        <div class="counters" id="popupCounters"></div>
+    </div>
+    <div id="message">Please wait while we check your meeting.</div>
+    <script src="mic-permission-client.js"></script>
+    <script src="popup.js"></script>
+</body>
+</html>
