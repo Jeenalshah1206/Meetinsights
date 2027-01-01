@@ -29,7 +29,7 @@ except ImportError:
 from .auth_tokens import issue_extension_token, verify_extension_token
 from .database import check_database_health, check_mongo_health, database_backend, get_collection
 from .gemini_summary import generate_meeting_summary
-from .session_manager import extract_meet_code, session_manager
+from .session_manager import extract_meet_code, merge_participants, session_manager
 from .whisper_live import WHISPER_AVAILABLE, whisper_config
 from .diarizer import diarization_config
 
@@ -548,6 +548,69 @@ async def extension_status(authorization: str | None = Header(default=None)):
     }
 
 
+def _fetch_participants_for_aliases(request: Request, aliases):
+    """Best-effort Google Meet v2 participant roster fetch. Never fabricates names/IDs."""
+    try:
+        credentials = get_credentials(request)
+    except Exception:
+        return []
+    expanded = []
+    for alias in aliases or []:
+        for item in _expand_meeting_aliases(alias):
+            if item not in expanded:
+                expanded.append(item)
+    conf_ids = []
+    for item in expanded:
+        raw = item[5:] if str(item).startswith("conf-") else str(item)
+        if raw and not extract_meet_code(raw) and raw not in conf_ids:
+            conf_ids.append(raw)
+    if not conf_ids:
+        return []
+    try:
+        service = build("meet", "v2", credentials=credentials, cache_discovery=False)
+    except Exception:
+        return []
+    for conf_id in conf_ids:
+        conference_name = f"conferenceRecords/{conf_id}"
+        try:
+            participants = []
+            page_token = None
+            while True:
+                params = {"parent": conference_name, "pageSize": 100}
+                if page_token:
+                    params["pageToken"] = page_token
+                result = service.conferenceRecords().participants().list(**params).execute()
+                participants.extend(result.get("participants", []))
+                page_token = result.get("nextPageToken")
+                if not page_token:
+                    break
+            roster = []
+            for p in participants:
+                p_name = p.get("name")
+                signed_in = p.get("signedinUser") or {}
+                anonymous = p.get("anonymousUser") or {}
+                phone = p.get("phoneUser") or {}
+                display_name = (
+                    signed_in.get("displayName")
+                    or anonymous.get("displayName")
+                    or phone.get("displayName")
+                )
+                if not display_name and not p_name:
+                    continue
+                roster.append({
+                    "participant_id": p_name,
+                    "display_name": display_name,
+                    "participant_type": "Signed-in user" if signed_in else ("Anonymous user" if anonymous else "Phone user"),
+                    "first_join_time": p.get("earliestStartTime"),
+                    "last_leave_time": p.get("latestEndTime"),
+                })
+            if roster:
+                return roster
+        except Exception:
+            continue
+    return []
+
+
 @app.post("/recording/start")
 async def start_recording_session(request: Request, authorization: str | None = Header(default=None)):
     body = await request.json()
@@ -589,6 +652,8 @@ async def start_recording_session(request: Request, authorization: str | None = 
                 aliases.append(expanded)
     _register_meeting_aliases(*aliases)
     participants = body.get("participants") or body.get("participant_names") or []
+    if not participants:
+        participants = _fetch_participants_for_aliases(request, aliases)
     local_user = {
         "account_id": user_id,
         "email": body.get("local_user_email") or payload.get("email") or request.session.get("email", ""),
@@ -626,6 +691,10 @@ async def stop_recording_session(request: Request, authorization: str | None = H
         raise HTTPException(status_code=404, detail="Recording session not found.")
     if session.user_id not in variants:
         raise HTTPException(status_code=403, detail="Not authorized to stop this session.")
+    if not session.participants or any(not p.get("last_leave_time") for p in session.participants):
+        refreshed = _fetch_participants_for_aliases(request, session.meeting_aliases)
+        if refreshed:
+            session.participants = merge_participants(session.participants, refreshed)
     await session.stop()
     return {
         "session_id": session.session_id,

@@ -54,6 +54,61 @@ def normalize_participants(participants):
     return normalized
 
 
+def merge_participants(existing, incoming):
+    """Merge participant rosters by stable participant_id or email; never merge by display_name alone."""
+    merged = {}
+    order = []
+    anon_idx = 0
+    for source_list in (existing or [], incoming or []):
+        for raw in source_list:
+            if isinstance(raw, str):
+                raw = {"display_name": raw}
+            if not isinstance(raw, dict):
+                continue
+            name = (
+                raw.get("display_name")
+                or raw.get("participant_name")
+                or raw.get("name")
+                or ""
+            ).strip()
+            email = (raw.get("email") or "").strip()
+            pid = (raw.get("participant_id") or "").strip()
+            if not name and not email and not pid:
+                continue
+            person = {
+                "display_name": name or email,
+                "participant_id": pid or email or name,
+                "email": email,
+                "first_join_time": raw.get("first_join_time") or raw.get("joinTime"),
+                "last_leave_time": raw.get("last_leave_time") or raw.get("leaveTime"),
+            }
+            if pid:
+                key = f"id:{pid}"
+            elif email:
+                key = f"email:{email.lower()}"
+            else:
+                key = f"anon:{anon_idx}"
+                anon_idx += 1
+            if key not in merged:
+                merged[key] = dict(person)
+                order.append(key)
+                continue
+            current = merged[key]
+            if person.get("display_name") and (not current.get("display_name") or current["display_name"] == current.get("email")):
+                current["display_name"] = person["display_name"]
+            if person.get("email") and not current.get("email"):
+                current["email"] = person["email"]
+            cur_join = current.get("first_join_time")
+            new_join = person.get("first_join_time")
+            if new_join and (not cur_join or str(new_join) < str(cur_join)):
+                current["first_join_time"] = new_join
+            cur_leave = current.get("last_leave_time")
+            new_leave = person.get("last_leave_time")
+            if new_leave and (not cur_leave or str(new_leave) > str(cur_leave)):
+                current["last_leave_time"] = new_leave
+    return [merged[k] for k in order]
+
+
 def _tokens(text):
     cleaned = re.sub(r"[^\w\s\u0900-\u097F]", " ", (text or "").lower())
     return set(cleaned.split())

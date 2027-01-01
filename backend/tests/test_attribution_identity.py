@@ -116,6 +116,66 @@ def test_diarizer_final_pass_wired(tmp_path):
     assert diarizer.match_speaker(0.2, 1.2)[0] == "Speaker 1"
 
 
+def test_merge_participants_dedup_and_preserves_intervals():
+    from app.session_manager import merge_participants
+
+    existing = [
+        {
+            "participant_id": "conferenceRecords/c1/participants/p1",
+            "display_name": "Rahul Sharma",
+            "first_join_time": "2027-01-01T10:01:00+00:00",
+            "last_leave_time": None,
+        }
+    ]
+    incoming = [
+        {
+            "participant_id": "conferenceRecords/c1/participants/p1",
+            "display_name": "Rahul Sharma",
+            "first_join_time": "2027-01-01T10:00:00+00:00",
+            "last_leave_time": "2027-01-01T10:15:00+00:00",
+        },
+        {
+            "participant_id": "conferenceRecords/c1/participants/p2",
+            "display_name": "Priya Patel",
+            "first_join_time": "2027-01-01T10:02:00+00:00",
+            "last_leave_time": "2027-01-01T10:14:00+00:00",
+        },
+    ]
+    merged = merge_participants(existing, incoming)
+    assert len(merged) == 2
+    p1 = merged[0]
+    assert p1["participant_id"] == "conferenceRecords/c1/participants/p1"
+    assert p1["first_join_time"] == "2027-01-01T10:00:00+00:00"
+    assert p1["last_leave_time"] == "2027-01-01T10:15:00+00:00"
+    assert merged[1]["display_name"] == "Priya Patel"
+
+
+def test_merge_participants_empty_response_keeps_existing():
+    from app.session_manager import merge_participants
+
+    existing = [
+        {
+            "participant_id": "conferenceRecords/c1/participants/p1",
+            "display_name": "Rahul Sharma",
+            "first_join_time": "2027-01-01T10:00:00+00:00",
+            "last_leave_time": "2027-01-01T10:10:00+00:00",
+        }
+    ]
+    merged = merge_participants(existing, [])
+    assert len(merged) == 1
+    assert merged[0]["display_name"] == "Rahul Sharma"
+    assert merged[0]["last_leave_time"] == "2027-01-01T10:10:00+00:00"
+
+
+def test_merge_participants_does_not_merge_same_display_name():
+    from app.session_manager import merge_participants
+
+    existing = [{"display_name": "Alex", "first_join_time": "2027-01-01T10:00:00+00:00"}]
+    incoming = [{"display_name": "Alex", "first_join_time": "2027-01-01T10:05:00+00:00"}]
+    merged = merge_participants(existing, incoming)
+    assert len(merged) == 2
+
+
 def test_mic_attribution_and_echo_dedup():
     async def scenario():
         session = RecordingSession(
