@@ -138,8 +138,55 @@ def require_user(request, authorization=None):
     return variants[0], variants, payload
 
 
+_meet_alias_map: dict[str, set[str]] = {}
+_space_code_cache: dict[str, str] = {}
+
+
+def _register_meeting_aliases(*values):
+    cleaned = []
+    for val in values:
+        if not val:
+            continue
+        s = str(val).strip()
+        if not s:
+            continue
+        if s not in cleaned:
+            cleaned.append(s)
+        if s.startswith("conf-") and s[5:] and s[5:] not in cleaned:
+            cleaned.append(s[5:])
+    if len(cleaned) < 2:
+        return
+    group = set(cleaned)
+    for item in cleaned:
+        group.update(_meet_alias_map.get(item, ()))
+    for item in group:
+        _meet_alias_map[item] = set(group)
+
+
+def _expand_meeting_aliases(meeting_id):
+    s = str(meeting_id or "").strip()
+    if not s:
+        return []
+    ids = set(_meet_alias_map.get(s, ()))
+    ids.add(s)
+    if s.startswith("conf-") and len(s) > 5:
+        raw = s[5:]
+        ids.add(raw)
+        ids.update(_meet_alias_map.get(raw, ()))
+    else:
+        conf = f"conf-{s}"
+        if conf in _meet_alias_map:
+            ids.update(_meet_alias_map[conf])
+    return sorted(ids)
+
+
 def meeting_query(meeting_id, user_variants=None):
-    query = {"$or": [{"meeting_id": meeting_id}, {"meeting_aliases": meeting_id}]}
+    ids = _expand_meeting_aliases(meeting_id)
+    clauses = []
+    for mid in ids:
+        clauses.append({"meeting_id": mid})
+        clauses.append({"meeting_aliases": mid})
+    query = {"$or": clauses}
     if user_variants:
         query["user_id"] = {"$in": list(user_variants)}
     return query
@@ -364,6 +411,26 @@ def get_meet_conferences(request: Request):
             page_token = response.get("nextPageToken")
             if not page_token:
                 break
+        for conf in conferences:
+            name = conf.get("name") or ""
+            conf_id = name.split("/")[-1] if "/" in name else name
+            space_name = conf.get("space") or ""
+            meeting_code = _space_code_cache.get(space_name) if space_name else None
+            if space_name and not meeting_code:
+                try:
+                    space = service.spaces().get(name=space_name).execute()
+                    meeting_code = space.get("meetingCode")
+                    if meeting_code:
+                        _space_code_cache[space_name] = meeting_code
+                except Exception:
+                    pass
+            if meeting_code:
+                conf["meetingCode"] = meeting_code
+                conf["meeting_code"] = meeting_code
+                if conf_id:
+                    _register_meeting_aliases(conf_id, f"conf-{conf_id}", meeting_code)
+            elif conf_id:
+                _register_meeting_aliases(conf_id, f"conf-{conf_id}")
         return {"total_conferences": len(conferences), "conferences": conferences}
     except HTTPException:
         raise
@@ -516,6 +583,11 @@ async def start_recording_session(request: Request, authorization: str | None = 
         raw_conf = str(meeting_id)[5:]
         if raw_conf not in aliases:
             aliases.append(raw_conf)
+    for alias in list(aliases):
+        for expanded in _expand_meeting_aliases(alias):
+            if expanded not in aliases:
+                aliases.append(expanded)
+    _register_meeting_aliases(*aliases)
     participants = body.get("participants") or body.get("participant_names") or []
     local_user = {
         "account_id": user_id,
@@ -1017,7 +1089,8 @@ async def extension_audio_ws(websocket: WebSocket, session_id: str, token: str =
 @app.websocket("/ws/meetings/{meeting_id}")
 async def frontend_meeting_ws(websocket: WebSocket, meeting_id: str):
     await websocket.accept()
-    session_manager.register_frontend_ws(meeting_id, websocket)
+    for alias in _expand_meeting_aliases(meeting_id):
+        session_manager.register_frontend_ws(alias, websocket)
     await websocket.send_json({"type": "connection.status", "status": "connected", "meeting_id": meeting_id})
     try:
         segments = await get_collection("transcript_segments").find(

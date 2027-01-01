@@ -104,9 +104,16 @@ def _is_repetition_loop(text):
     return False
 
 
+_DISALLOWED_SCRIPT_RE = re.compile(
+    r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0E00-\u0E7F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF\u1100-\u11FF]"
+)
+
+
 def is_hallucination(segment):
     text = (segment.get("text") or "").strip()
     if not text:
+        return True
+    if _DISALLOWED_SCRIPT_RE.search(text):
         return True
     normalized = _normalize_text(text)
     if not normalized:
@@ -120,12 +127,9 @@ def is_hallucination(segment):
         return True
     if _is_repetition_loop(text):
         return True
-    if no_speech is not None and avg_logprob is not None:
-        if float(no_speech) > 0.6 and float(avg_logprob) < -1.0:
-            return True
-        if float(no_speech) > 0.85:
-            return True
-    if avg_logprob is not None and float(avg_logprob) < -1.6:
+    if no_speech is not None and float(no_speech) > 0.6:
+        return True
+    if avg_logprob is not None and float(avg_logprob) < -1.0:
         return True
     if normalized in HALLUCINATION_PHRASES:
         if no_speech is None and avg_logprob is None:
@@ -295,7 +299,14 @@ def transcribe_utterance_sync(pcm_bytes, utterance_start_s):
             "offset_start": seg["offset_start"],
             "offset_end": seg["offset_end"],
         })
-    language = getattr(info, "language", "auto") or "auto"
+    language = (getattr(info, "language", "") or "auto").lower()
+    lang_prob = float(getattr(info, "language_probability", 1.0) or 1.0)
+    allowed_env = os.getenv("WHISPER_ALLOWED_LANGUAGES", "en,hi")
+    allowed = {code.strip().lower() for code in allowed_env.split(",") if code.strip()}
+    if allowed and language not in allowed:
+        return [], language, round((time.perf_counter() - started) * 1000, 1)
+    if lang_prob < 0.5:
+        return [], language, round((time.perf_counter() - started) * 1000, 1)
     return kept, language, round((time.perf_counter() - started) * 1000, 1)
 
 
